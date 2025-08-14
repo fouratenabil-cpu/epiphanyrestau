@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, Save, X } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Subcategory } from '../../types';
 import AdminLayout from '../../components/admin/AdminLayout';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 const SubcategoriesAdmin: React.FC = () => {
   const { categories, subcategories, addSubcategory, updateSubcategory, deleteSubcategory } = useData();
@@ -10,16 +11,21 @@ const SubcategoriesAdmin: React.FC = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [formData, setFormData] = useState({ name: '', categoryId: '' });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isEditing) {
-      updateSubcategory(isEditing, formData);
-      setIsEditing(null);
-    } else {
-      addSubcategory(formData);
-      setIsAdding(false);
+    try {
+      if (isEditing) {
+        await updateSubcategory(isEditing, formData);
+        setIsEditing(null);
+      } else {
+        await addSubcategory(formData);
+        setIsAdding(false);
+      }
+      setFormData({ name: '', categoryId: '' });
+    } catch (error) {
+      console.error('Failed to save subcategory:', error);
+      alert('Erreur lors de la sauvegarde de la sous-catégorie');
     }
-    setFormData({ name: '', categoryId: '' });
   };
 
   const handleEdit = (subcategory: Subcategory) => {
@@ -42,7 +48,10 @@ const SubcategoriesAdmin: React.FC = () => {
 
   const handleDelete = (id: string) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer cette sous-catégorie ? Cela supprimera aussi tous les produits associés.')) {
-      deleteSubcategory(id);
+      deleteSubcategory(id).catch(error => {
+        console.error('Failed to delete subcategory:', error);
+        alert('Erreur lors de la suppression de la sous-catégorie');
+      });
     }
   };
 

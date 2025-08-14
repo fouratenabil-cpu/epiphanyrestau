@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, Save, X } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Category } from '../../types';
 import AdminLayout from '../../components/admin/AdminLayout';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 const CategoriesAdmin: React.FC = () => {
   const { categories, addCategory, updateCategory, deleteCategory } = useData();
@@ -10,16 +11,21 @@ const CategoriesAdmin: React.FC = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [formData, setFormData] = useState({ name: '', imageUrl: '' });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isEditing) {
-      updateCategory(isEditing, formData);
-      setIsEditing(null);
-    } else {
-      addCategory(formData);
-      setIsAdding(false);
+    try {
+      if (isEditing) {
+        await updateCategory(isEditing, formData);
+        setIsEditing(null);
+      } else {
+        await addCategory(formData);
+        setIsAdding(false);
+      }
+      setFormData({ name: '', imageUrl: '' });
+    } catch (error) {
+      console.error('Failed to save category:', error);
+      alert('Erreur lors de la sauvegarde de la catégorie');
     }
-    setFormData({ name: '', imageUrl: '' });
   };
 
   const handleEdit = (category: Category) => {
@@ -42,7 +48,10 @@ const CategoriesAdmin: React.FC = () => {
 
   const handleDelete = (id: string) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer cette catégorie ? Cela supprimera aussi toutes les sous-catégories et produits associés.')) {
-      deleteCategory(id);
+      deleteCategory(id).catch(error => {
+        console.error('Failed to delete category:', error);
+        alert('Erreur lors de la suppression de la catégorie');
+      });
     }
   };
 

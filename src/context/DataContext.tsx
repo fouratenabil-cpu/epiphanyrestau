@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Category, Subcategory, Product, QRCode } from '../types';
-import { mockCategories, mockSubcategories, mockProducts, mockQRCodes } from '../data/mockData';
+import { categoriesAPI, subcategoriesAPI, productsAPI, qrCodesAPI } from '../services/api';
+import { migrateData } from '../services/migration';
 
 interface DataContextType {
   categories: Category[];
@@ -35,148 +36,163 @@ interface DataProviderProps {
 }
 
 export const DataProvider: React.FC<DataProviderProps> = ({ children }) => {
-  const [categories, setCategories] = useState<Category[]>(mockCategories);
-  const [subcategories, setSubcategories] = useState<Subcategory[]>(mockSubcategories);
-  const [products, setProducts] = useState<Product[]>(mockProducts);
-  const [qrCodes, setQRCodes] = useState<QRCode[]>(mockQRCodes);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [qrCodes, setQRCodes] = useState<QRCode[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedCategories = localStorage.getItem('categories');
-    const savedSubcategories = localStorage.getItem('subcategories');
-    const savedProducts = localStorage.getItem('products');
-    const savedQRCodes = localStorage.getItem('qrCodes');
+    const initializeData = async () => {
+      try {
+        // Run migration first
+        await migrateData();
+        
+        // Load data from database
+        await loadAllData();
+      } catch (error) {
+        console.error('Failed to initialize data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-    if (savedCategories) setCategories(JSON.parse(savedCategories));
-    else localStorage.setItem('categories', JSON.stringify(mockCategories));
-
-    if (savedSubcategories) setSubcategories(JSON.parse(savedSubcategories));
-    else localStorage.setItem('subcategories', JSON.stringify(mockSubcategories));
-
-    if (savedProducts) setProducts(JSON.parse(savedProducts));
-    else localStorage.setItem('products', JSON.stringify(mockProducts));
-
-    if (savedQRCodes) setQRCodes(JSON.parse(savedQRCodes));
-    else localStorage.setItem('qrCodes', JSON.stringify(mockQRCodes));
+    initializeData();
   }, []);
 
-  const saveToStorage = (key: string, data: any) => {
-    localStorage.setItem(key, JSON.stringify(data));
+  const loadAllData = async () => {
+    try {
+      const [categoriesData, subcategoriesData, productsData, qrCodeData] = await Promise.all([
+        categoriesAPI.getAll(),
+        subcategoriesAPI.getAll(),
+        productsAPI.getAll(),
+        qrCodesAPI.get()
+      ]);
+
+      setCategories(categoriesData);
+      setSubcategories(subcategoriesData);
+      setProducts(productsData);
+      setQRCodes(qrCodeData ? [qrCodeData] : []);
+    } catch (error) {
+      console.error('Failed to load data:', error);
+    }
   };
 
-  const addCategory = (categoryData: Omit<Category, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newCategory: Category = {
-      ...categoryData,
-      id: Date.now().toString(),
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
-    const updated = [...categories, newCategory];
-    setCategories(updated);
-    saveToStorage('categories', updated);
+  const addCategory = async (categoryData: Omit<Category, 'id' | 'createdAt' | 'updatedAt'>) => {
+    try {
+      const newCategory = await categoriesAPI.create(categoryData);
+      setCategories(prev => [...prev, newCategory]);
+    } catch (error) {
+      console.error('Failed to add category:', error);
+      throw error;
+    }
   };
 
-  const updateCategory = (id: string, categoryData: Partial<Category>) => {
-    const updated = categories.map(cat => 
-      cat.id === id 
-        ? { ...cat, ...categoryData, updatedAt: new Date() }
-        : cat
-    );
-    setCategories(updated);
-    saveToStorage('categories', updated);
+  const updateCategory = async (id: string, categoryData: Partial<Category>) => {
+    try {
+      const updatedCategory = await categoriesAPI.update(id, categoryData);
+      setCategories(prev => prev.map(cat => cat.id === id ? updatedCategory : cat));
+    } catch (error) {
+      console.error('Failed to update category:', error);
+      throw error;
+    }
   };
 
-  const deleteCategory = (id: string) => {
-    const updated = categories.filter(cat => cat.id !== id);
-    setCategories(updated);
-    saveToStorage('categories', updated);
-    
-    // Also delete related subcategories and products
-    const updatedSubcategories = subcategories.filter(sub => sub.categoryId !== id);
-    setSubcategories(updatedSubcategories);
-    saveToStorage('subcategories', updatedSubcategories);
-    
-    const updatedProducts = products.filter(prod => prod.categoryId !== id);
-    setProducts(updatedProducts);
-    saveToStorage('products', updatedProducts);
+  const deleteCategory = async (id: string) => {
+    try {
+      await categoriesAPI.delete(id);
+      setCategories(prev => prev.filter(cat => cat.id !== id));
+      // Database cascade will handle related subcategories and products
+      setSubcategories(prev => prev.filter(sub => sub.categoryId !== id));
+      setProducts(prev => prev.filter(prod => prod.categoryId !== id));
+    } catch (error) {
+      console.error('Failed to delete category:', error);
+      throw error;
+    }
   };
 
-  const addSubcategory = (subcategoryData: Omit<Subcategory, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newSubcategory: Subcategory = {
-      ...subcategoryData,
-      id: Date.now().toString(),
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
-    const updated = [...subcategories, newSubcategory];
-    setSubcategories(updated);
-    saveToStorage('subcategories', updated);
+  const addSubcategory = async (subcategoryData: Omit<Subcategory, 'id' | 'createdAt' | 'updatedAt'>) => {
+    try {
+      const newSubcategory = await subcategoriesAPI.create(subcategoryData);
+      setSubcategories(prev => [...prev, newSubcategory]);
+    } catch (error) {
+      console.error('Failed to add subcategory:', error);
+      throw error;
+    }
   };
 
-  const updateSubcategory = (id: string, subcategoryData: Partial<Subcategory>) => {
-    const updated = subcategories.map(sub => 
-      sub.id === id 
-        ? { ...sub, ...subcategoryData, updatedAt: new Date() }
-        : sub
-    );
-    setSubcategories(updated);
-    saveToStorage('subcategories', updated);
+  const updateSubcategory = async (id: string, subcategoryData: Partial<Subcategory>) => {
+    try {
+      const updatedSubcategory = await subcategoriesAPI.update(id, subcategoryData);
+      setSubcategories(prev => prev.map(sub => sub.id === id ? updatedSubcategory : sub));
+    } catch (error) {
+      console.error('Failed to update subcategory:', error);
+      throw error;
+    }
   };
 
-  const deleteSubcategory = (id: string) => {
-    const updated = subcategories.filter(sub => sub.id !== id);
-    setSubcategories(updated);
-    saveToStorage('subcategories', updated);
-    
-    // Also delete related products
-    const updatedProducts = products.filter(prod => prod.subcategoryId !== id);
-    setProducts(updatedProducts);
-    saveToStorage('products', updatedProducts);
+  const deleteSubcategory = async (id: string) => {
+    try {
+      await subcategoriesAPI.delete(id);
+      setSubcategories(prev => prev.filter(sub => sub.id !== id));
+      // Database cascade will handle related products
+      setProducts(prev => prev.filter(prod => prod.subcategoryId !== id));
+    } catch (error) {
+      console.error('Failed to delete subcategory:', error);
+      throw error;
+    }
   };
 
-  const addProduct = (productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newProduct: Product = {
-      ...productData,
-      id: Date.now().toString(),
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
-    const updated = [...products, newProduct];
-    setProducts(updated);
-    saveToStorage('products', updated);
+  const addProduct = async (productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>) => {
+    try {
+      const newProduct = await productsAPI.create(productData);
+      setProducts(prev => [...prev, newProduct]);
+    } catch (error) {
+      console.error('Failed to add product:', error);
+      throw error;
+    }
   };
 
-  const updateProduct = (id: string, productData: Partial<Product>) => {
-    const updated = products.map(prod => 
-      prod.id === id 
-        ? { ...prod, ...productData, updatedAt: new Date() }
-        : prod
-    );
-    setProducts(updated);
-    saveToStorage('products', updated);
+  const updateProduct = async (id: string, productData: Partial<Product>) => {
+    try {
+      const updatedProduct = await productsAPI.update(id, productData);
+      setProducts(prev => prev.map(prod => prod.id === id ? updatedProduct : prod));
+    } catch (error) {
+      console.error('Failed to update product:', error);
+      throw error;
+    }
   };
 
-  const deleteProduct = (id: string) => {
-    const updated = products.filter(prod => prod.id !== id);
-    setProducts(updated);
-    saveToStorage('products', updated);
+  const deleteProduct = async (id: string) => {
+    try {
+      await productsAPI.delete(id);
+      setProducts(prev => prev.filter(prod => prod.id !== id));
+    } catch (error) {
+      console.error('Failed to delete product:', error);
+      throw error;
+    }
   };
 
-  const addQRCode = (qrCodeData: Omit<QRCode, 'id'>) => {
-    const newQRCode: QRCode = {
-      ...qrCodeData,
-      id: Date.now().toString()
-    };
-    const updated = [...qrCodes, newQRCode];
-    setQRCodes(updated);
-    saveToStorage('qrCodes', updated);
+  const addQRCode = async (qrCodeData: Omit<QRCode, 'id'>) => {
+    try {
+      const newQRCode = await qrCodesAPI.createOrUpdate(qrCodeData.url);
+      setQRCodes([newQRCode]);
+    } catch (error) {
+      console.error('Failed to add QR code:', error);
+      throw error;
+    }
   };
 
-  const updateQRCode = (id: string, qrCodeData: Partial<QRCode>) => {
-    const updated = qrCodes.map(qr => 
-      qr.id === id ? { ...qr, ...qrCodeData } : qr
-    );
-    setQRCodes(updated);
-    saveToStorage('qrCodes', updated);
+  const updateQRCode = async (id: string, qrCodeData: Partial<QRCode>) => {
+    try {
+      if (qrCodeData.url) {
+        const updatedQRCode = await qrCodesAPI.createOrUpdate(qrCodeData.url);
+        setQRCodes([updatedQRCode]);
+      }
+    } catch (error) {
+      console.error('Failed to update QR code:', error);
+      throw error;
+    }
   };
 
   const value: DataContextType = {

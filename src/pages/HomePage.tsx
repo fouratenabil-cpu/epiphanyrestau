@@ -2,9 +2,14 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useData } from '../context/DataContext';
+import LoadingSpinner from '../components/common/LoadingSpinner';
 
 const HomePage: React.FC = () => {
   const { categories } = useData();
+
+  if (categories.length === 0) {
+    return <LoadingSpinner message="Chargement du menu..." />;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-emerald-50 pt-0">

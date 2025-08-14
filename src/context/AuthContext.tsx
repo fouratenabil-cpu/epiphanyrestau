@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, AuthContextType } from '../types';
-import { mockUsers } from '../data/mockData';
+import { authAPI } from '../services/api';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -18,59 +18,44 @@ interface AuthProviderProps {
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [users, setUsers] = useState<User[]>(mockUsers);
 
   useEffect(() => {
     const savedUser = localStorage.getItem('currentUser');
     if (savedUser) {
       setUser(JSON.parse(savedUser));
     }
-    
-    const savedUsers = localStorage.getItem('users');
-    if (savedUsers) {
-      setUsers(JSON.parse(savedUsers));
-    } else {
-      localStorage.setItem('users', JSON.stringify(mockUsers));
-    }
   }, []);
 
   const login = async (emailOrUsername: string, password: string): Promise<boolean> => {
-    const foundUser = users.find(u => 
-      (u.email === emailOrUsername || u.username === emailOrUsername) && u.password === password
-    );
+    try {
+      const foundUser = await authAPI.login(emailOrUsername, password);
 
-    if (foundUser) {
-      setUser(foundUser);
-      localStorage.setItem('currentUser', JSON.stringify(foundUser));
-      return true;
+      if (foundUser) {
+        setUser(foundUser);
+        localStorage.setItem('currentUser', JSON.stringify(foundUser));
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Login failed:', error);
+      return false;
     }
-    return false;
   };
 
   const register = async (email: string, username: string, password: string): Promise<boolean> => {
-    const existingUser = users.find(u => u.email === email || u.username === username);
-    if (existingUser) {
+    try {
+      const newUser = await authAPI.register(email, username, password);
+      
+      if (newUser) {
+        setUser(newUser);
+        localStorage.setItem('currentUser', JSON.stringify(newUser));
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Registration failed:', error);
       return false;
     }
-
-    const newUser: User = {
-      id: Date.now().toString(),
-      email,
-      username,
-      password, // En production, hasher le mot de passe
-      role: 'admin',
-      createdAt: new Date(),
-      updatedAt: new Date()
-    };
-
-    const updatedUsers = [...users, newUser];
-    setUsers(updatedUsers);
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
-    
-    setUser(newUser);
-    localStorage.setItem('currentUser', JSON.stringify(newUser));
-    
-    return true;
   };
 
   const logout = () => {

@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, Save, X } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Product, Extra, Verre } from '../../types';
 import AdminLayout from '../../components/admin/AdminLayout';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 const ProductsAdmin: React.FC = () => {
   const { categories, subcategories, products, addProduct, updateProduct, deleteProduct } = useData();
@@ -19,31 +20,36 @@ const ProductsAdmin: React.FC = () => {
     verres: [] as Omit<Verre, 'id' | 'productId'>[]
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    const productData = {
-      ...formData,
-      extras: formData.extras.map((extra, index) => ({
-        ...extra,
-        id: Date.now().toString() + index,
-        productId: isEditing || Date.now().toString()
-      })),
-      verres: formData.verres.map((verre, index) => ({
-        ...verre,
-        id: Date.now().toString() + index,
-        productId: isEditing || Date.now().toString()
-      }))
-    };
 
-    if (isEditing) {
-      updateProduct(isEditing, productData);
-      setIsEditing(null);
-    } else {
-      addProduct(productData);
-      setIsAdding(false);
+    try {
+      const productData = {
+        ...formData,
+        extras: formData.extras.map((extra, index) => ({
+          ...extra,
+          id: Date.now().toString() + index,
+          productId: isEditing || Date.now().toString()
+        })),
+        verres: formData.verres.map((verre, index) => ({
+          ...verre,
+          id: Date.now().toString() + index,
+          productId: isEditing || Date.now().toString()
+        }))
+      };
+
+      if (isEditing) {
+        await updateProduct(isEditing, productData);
+        setIsEditing(null);
+      } else {
+        await addProduct(productData);
+        setIsAdding(false);
+      }
+      resetForm();
+    } catch (error) {
+      console.error('Failed to save product:', error);
+      alert('Erreur lors de la sauvegarde du produit');
     }
-    resetForm();
   };
 
   const resetForm = () => {
@@ -88,7 +94,10 @@ const ProductsAdmin: React.FC = () => {
 
   const handleDelete = (id: string) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer ce produit ?')) {
-      deleteProduct(id);
+      deleteProduct(id).catch(error => {
+        console.error('Failed to delete product:', error);
+        alert('Erreur lors de la suppression du produit');
+      });
     }
   };
 

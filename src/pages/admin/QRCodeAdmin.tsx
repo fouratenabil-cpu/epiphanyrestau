@@ -4,6 +4,7 @@ import { Download, Copy, Link, Check, Save } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../../components/admin/AdminLayout';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 const QRCodeAdmin: React.FC = () => {
   const { qrCodes, addQRCode, updateQRCode } = useData();
@@ -20,17 +21,22 @@ const QRCodeAdmin: React.FC = () => {
     }
   }, [currentQR]);
 
-  const handleGenerateQR = () => {
-    if (currentQR) {
-      updateQRCode(currentQR.id, { url, generatedAt: new Date() });
-    } else {
-      addQRCode({ url, generatedAt: new Date() });
+  const handleGenerateQR = async () => {
+    try {
+      if (currentQR) {
+        await updateQRCode(currentQR.id, { url, generatedAt: new Date() });
+      } else {
+        await addQRCode({ url, generatedAt: new Date() });
+      }
+      
+      // Rediriger vers la page d'accueil après création/modification
+      setTimeout(() => {
+        navigate('/');
+      }, 1000);
+    } catch (error) {
+      console.error('Failed to save QR code:', error);
+      alert('Erreur lors de la sauvegarde du code QR');
     }
-    
-    // Rediriger vers la page d'accueil après création/modification
-    setTimeout(() => {
-      navigate('/');
-    }, 1000);
   };
 
   const handleDownloadQR = () => {

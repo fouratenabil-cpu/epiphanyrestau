@@ -4,6 +4,7 @@ import { ArrowLeft, Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import ProductModal from '../components/common/ProductModal';
 import { Product } from '../types';
+import LoadingSpinner from '../components/common/LoadingSpinner';
 
 const ProductsPage: React.FC = () => {
   const { categoryId } = useParams<{ categoryId: string }>();
@@ -14,6 +15,10 @@ const ProductsPage: React.FC = () => {
 
   const category = categories.find(c => c.id === categoryId);
   const categorySubcategories = subcategories.filter(s => s.categoryId === categoryId);
+
+  if (categories.length === 0) {
+    return <LoadingSpinner message="Chargement des produits..." />;
+  }
 
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
